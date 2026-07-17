@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Edge Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0B0E11; color:#E8E6E1; font-family:'IBM Plex Sans', system-ui, sans-serif; }
+  .mono { font-family:'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .display { font-family:'Space Grotesk', system-ui, sans-serif; }
+  a { color:inherit; }
+  input, select, textarea, button { font-family: inherit; outline: none; }
+  input[type=text], input[type=number], input[type=password], select, textarea {
+    background:#1E242B; border:1px solid #262B33; color:#E8E6E1; border-radius:6px; padding:8px;
+  }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 1px #35D07F; }
+  button { cursor:pointer; border:none; }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+  ::-webkit-scrollbar { height:6px; width:6px; }
+  ::-webkit-scrollbar-thumb { background:#262B33; border-radius:3px; }
+
+  .header { border-bottom:1px solid #262B33; padding:16px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; position:sticky; top:0; background:#0B0E11; z-index:10; }
+  .tabs { display:flex; gap:4px; padding:4px; border-radius:8px; background:#14181D; border:1px solid #262B33; }
+  .tab-btn { padding:6px 12px; border-radius:6px; font-size:14px; display:flex; align-items:center; gap:6px; background:transparent; color:#8B92A0; }
+  .tab-btn.active { background:#1E242B; color:#E8E6E1; }
+  .fmt-btn { padding:6px 10px; border-radius:6px; font-size:12px; text-transform:capitalize; background:transparent; color:#8B92A0; }
+  .fmt-btn.active { background:#1E242B; color:#E8E6E1; }
+
+  .wrap { padding:20px; max-width:960px; margin:0 auto; }
+  .card { background:#14181D; border:1px solid #262B33; border-radius:12px; }
+  .panel { padding:16px; margin-bottom:24px; }
+  .add-btn { background:#35D07F; color:#0B0E11; border-radius:6px; padding:8px 12px; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .muted { color:#8B92A0; }
+  .empty { text-align:center; padding:60px 0; color:#8B92A0; font-size:14px; }
+
+  .prop-card { margin-bottom:16px; }
+  .prop-head { padding:12px 16px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; flex-wrap:wrap; gap:8px; }
+  .pill { font-size:10px; text-transform:uppercase; letter-spacing:.05em; padding:2px 6px; border-radius:4px; background:#1E242B; color:#8B92A0; }
+  .prop-body { padding:0 16px 16px; border-top:1px solid #262B33; }
+  .small-btn { background:#1E242B; color:#8B92A0; font-size:12px; padding:6px 10px; border-radius:6px; display:flex; align-items:center; gap:4px; margin-top:8px; }
+  .icon-btn { background:transparent; color:#8B92A0; padding:4px; }
+
+  .stat-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; margin-bottom:24px; }
+  .stat-box { padding:12px; }
+  .stat-label { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:#8B92A0; }
+  .stat-val { font-size:18px; font-weight:500; }
+
+  .log-row { display:grid; grid-template-columns: 3fr 2fr 1fr 2fr 3fr 1fr; gap:8px; align-items:center; padding:8px 16px; border-bottom:1px solid #1E242B; }
+  .log-head { display:grid; grid-template-columns: 3fr 2fr 1fr 2fr 3fr 1fr; gap:8px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8B92A0; padding:8px 16px; border-bottom:1px solid #262B33; }
+  .result-btn { font-size:11px; padding:4px 8px; border-radius:6px; text-transform:capitalize; background:#1E242B; color:#8B92A0; }
+  .result-btn.win.active { background:#35D07F; color:#0B0E11; }
+  .result-btn.loss.active { background:#FF5C6C; color:#0B0E11; }
+  .result-btn.pending.active, .result-btn.push.active { background:#1E242B; color:#E8E6E1; border:1px solid #35D07F; }
+
+  .score-inputs { display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin-bottom:8px; }
+  .weight-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; margin-bottom:8px; align-items:center; }
+  .weight-label { font-size:10px; color:#8B92A0; margin-bottom:4px; }
+  input[type=range] { width:100%; }
+  .footnote { font-size:11px; color:#8B92A0; margin-top:20px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <div class="display" style="font-size:18px; font-weight:700;"><span style="color:#F5A623;">EDGE</span> BOARD</div>
+    <div class="mono" style="font-size:11px; color:#8B92A0;">no-vig consensus · NBA · WNBA</div>
+  </div>
+  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div class="tabs" id="fmtTabs">
+      <button class="fmt-btn active" onclick="setFormat('american')" id="fmtBtnAmerican">Amer</button>
+      <button class="fmt-btn" onclick="setFormat('decimal')" id="fmtBtnDecimal">Dec</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnPicks" onclick="setTab('picks')">Picks <span id="picksCount" class="mono"></span></button>
+      <button class="tab-btn" id="tabBtnLog" onclick="setTab('log')">Log <span id="logCount" class="mono"></span></button>
+    </div>
+  </div>
+</div>
+<div class="wrap" id="app"></div>
+
+<script>
+// ---------- storage ----------
+const LOG_KEY = "edgeboard_log";
+const SCORES_KEY = "edgeboard_scores";
+const FORMAT_KEY = "edgeboard_format";
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch(e) { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+const SPORTS = ["NBA", "WNBA"];
+
+let state = {
+  tab: "picks",
+  oddsFormat: load(FORMAT_KEY, "american"),
+  log: load(LOG_KEY, []),
+  scores: load(SCORES_KEY, []),
+  scoreExpanded: {},
+  showManualScore: false,
+  scoreForm: null,
+  apiKey: load("edgeboard_apikey", ""),
+  backendUrl: load("edgeboard_backend", "") || (location.protocol.startsWith("http") ? location.origin : ""),
+  liveSport: "basketball_wnba",
+  liveGames: [],
+  liveEventId: "",
+  liveProps: null,
+  liveMarket: "player_points",
+  liveSearchQuery: "",
+  liveAutoGrade: true,
+  liveTeamFilter: "all",
+  liveLeaderboard: null,
+  liveError: "",
+  liveLoading: false,
+  statsSearch: "",
+  statsMatches: [],
+  statsGameLog: null,
+  statsError: "",
+  statsLoading: false,
+};
+
+function resetScoreForm() {
+  state.scoreForm = { sport:"WNBA", player:"", team:"", opponent:"", propLabel:"Points", line:"",
+    oddsOver:"", oddsUnder:"",
+    recentAvg:"", recentStd:"", recentN:"", seasonAvg:"", matchupAvg:"", careerAvg:"", matchupNote:"",
+    wRecent:45, wSeason:25, wMatchup:20, wCareer:10 };
+}
+resetScoreForm();
+
+const uid = () => Math.random().toString(36).slice(2,10);
+
+// ---------- odds math (format-aware) ----------
+const toDecimalOdds = (raw, format) => {
+  if (raw === "" || raw === null || raw === undefined) return null;
+  const s = String(raw).trim();
+  if (format === "decimal") {
+    const n = Number(s);
+    if (!n || Number.isNaN(n) || n <= 1) return null;
+    return n;
+  }
+  const o = Number(s.replace(/\+/g, ""));
+  if (!o || Number.isNaN(o)) return null;
+  return o > 0 ? 1 + o/100 : 1 + 100/Math.abs(o);
+};
+const devig = (oddsA, oddsB, format) => {
+  const dA = toDecimalOdds(oddsA, format), dB = toDecimalOdds(oddsB, format);
+  if (!dA || !dB) return null;
+  const pA = 1/dA, pB = 1/dB, sum = pA+pB;
+  return { fairA: pA/sum, fairB: pB/sum };
+};
+const evPct = (fairProb, odds, format) => {
+  const d = toDecimalOdds(odds, format);
+  if (!d || fairProb==null) return null;
+  return (fairProb*d - 1) * 100;
+};
+const normCdf = (z) => {
+  const t = 1/(1+0.2316419*Math.abs(z));
+  const d = 0.3989423*Math.exp(-z*z/2);
+  let p = d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
+  if (z>0) p = 1-p;
+  return p;
+};
+function weightedMean(parts) {
+  const valid = parts.filter(p => !Number.isNaN(p.v) && p.w > 0);
+  if (!valid.length) return null;
+  const wSum = valid.reduce((a,p)=>a+p.w,0);
+  return { mean: valid.reduce((a,p)=>a+p.v*p.w,0)/wSum, wSum, valid };
+}
+const fmt = (n, d=1) => Number.isFinite(n) ? n.toFixed(d) : "—";
+
+function persistLog() { save(LOG_KEY, state.log); }
+function persistScores() { save(SCORES_KEY, state.scores); }
+
+function setFormat(f) {
+  state.oddsFormat = f;
+  save(FORMAT_KEY, f);
+  document.getElementById('fmtBtnAmerican').classList.toggle('active', f==='american');
+  document.getElementById('fmtBtnDecimal').classList.toggle('active', f==='decimal');
+  render();
+}
+
+function setTab(t) {
+  state.tab = t;
+  document.getElementById('tabBtnPicks').classList.toggle('active', t==='picks');
+  document.getElementById('tabBtnLog').classList.toggle('active', t==='log');
+  render();
+}
+
+function logBet(entry) {
+  state.log.unshift({ id: uid(), ts: Date.now(), stake: 1, result: "pending", ...entry });
+  persistLog(); setTab('log');
+}
+
+// ---------- LIVE ODDS + STATS (The Odds API + stats.wnba.com via backend) ----------
+function saveApiKey() {
+  state.apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('edgeboard_apikey', state.apiKey);
+  render();
+}
+function saveBackendUrl() {
+  state.backendUrl = document.getElementById('backendUrlInput').value.trim();
+  localStorage.setItem('edgeboard_backend', state.backendUrl);
+  render();
+}
+
+async function fetchLiveGames() {
+  const sportShort = state.liveSport === 'basketball_wnba' ? 'wnba' : 'nba';
+  const useBackend = !!state.backendUrl;
+  if (!useBackend && !state.apiKey) { state.liveError = 'Enter your API key, or a Backend URL, first.'; render(); return; }
+  state.liveLoading = true; state.liveError = ''; state.liveGames = []; state.liveProps = null; state.liveEventId = '';
+  render();
+  const url = useBackend
+    ? `${state.backendUrl.replace(/\/$/,'')}/api/odds/games?sport=${sportShort}`
+    : `https://api.the-odds-api.com/v4/sports/${state.liveSport}/odds/?regions=us&markets=h2h&oddsFormat=american&apiKey=${encodeURIComponent(state.apiKey)}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      const body = await res.text().catch(()=> '');
+      throw new Error(`HTTP ${res.status} ${body.slice(0,120)}`);
+    }
+    const data = await res.json();
+    state.liveGames = useBackend ? data : data.map(g => ({ id: g.id, home: g.home_team, away: g.away_team, time: g.commence_time }));
+    if (!state.liveGames.length) state.liveError = 'No games found for this sport right now.';
+  } catch (e) {
+    state.liveError = `Couldn't load games (${e.message}). ${useBackend ? '' : 'If your browser console shows a CORS error, this API blocks direct browser calls — try a Backend URL instead.'}`;
+  }
+  state.liveLoading = false;
+  render();
+}
+
+const BOOK_PRIORITY = ['bet365', 'bovada', 'mybookie', 'betonline', 'lowvig', 'betus'];
+function pickPreferredBook(books) {
+  for (const pref of BOOK_PRIORITY) {
+    const match = books.find(b => b.name.toLowerCase().includes(pref));
+    if (match) return match;
+  }
+  return books[0];
+}
+
+const MARKET_DEFS = [
+  { key: 'player_points', label: 'Points', statKeys: ['PTS'] },
+  { key: 'player_rebounds', label: 'Rebounds', statKeys: ['REB'] },
+  { key: 'player_assists', label: 'Assists', statKeys: ['AST'] },
+  { key: 'player_threes', label: '3PT Made', statKeys: ['FG3M'] },
+  { key: 'player_blocks', label: 'Blocks', statKeys: ['BLK'] },
+  { key: 'player_steals', label: 'Steals', statKeys: ['STL'] },
+  { key: 'player_turnovers', label: 'Turnovers', statKeys: ['TOV'] },
+  { key: 'player_points_rebounds_assists', label: 'PRA (Pts+Reb+Ast)', statKeys: ['PTS','REB','AST'] },
+];
+function marketDef(key) { return MARKET_DEFS.find(m => m.key === key) || MARKET_DEFS[0]; }
+function extractStat(row, statKeys) { return statKeys.reduce((sum,k) => sum + (Number(row[k]) || 0), 0); }
+
+function parseLiveProps(data) {
+  const marketLabel = {};
+  MARKET_DEFS.forEach(m => { marketLabel[m.key] = m.label; });
+  const grouped = {};
+  (data.bookmakers || []).forEach(bk => {
+    (bk.markets || []).forEach(mk => {
+      const propLabel = marketLabel[mk.key] || mk.key;
+      const byPlayer = {};
+      (mk.outcomes || []).forEach(o => {
+        const player = o.description || o.name;
+        if (!byPlayer[player]) byPlayer[player] = {};
+        if (o.name === 'Over') { byPlayer[player].over = o.price; byPlayer[player].point = o.point; }
+        if (o.name === 'Under') { byPlayer[player].under = o.price; byPlayer[player].point = o.point; }
+      });
+      Object.keys(byPlayer).forEach(player => {
+        const key = player + '|' + propLabel;
+        if (!grouped[key]) grouped[key] = { player, propLabel, books: [] };
+        grouped[key].books.push({
+          name: bk.title,
+          oddsA: byPlayer[player].over != null ? String(byPlayer[player].over) : '',
+          oddsB: byPlayer[player].under != null ? String(byPlayer[player].under) : '',
+          point: byPlayer[player].point,
+        });
+      });
+    });
+  });
+  return Object.values(grouped).map(item => {
+    const preferred = pickPreferredBook(item.books);
+    return { ...item, line: preferred.point, preferredBook: preferred.name };
+  });
+}
+
+async function fetchLiveProps() {
+  if (!state.liveEventId) return;
+  const sportShort = state.liveSport === 'basketball_wnba' ? 'wnba' : 'nba';
+  const useBackend = !!state.backendUrl;
+  const market = state.liveMarket;
+  state.liveLoading = true; state.liveError = ''; state.liveProps = null; state.liveLeaderboard = null;
+  render();
+  const url = useBackend
+    ? `${state.backendUrl.replace(/\/$/,'')}/api/odds/props?sport=${sportShort}&eventId=${state.liveEventId}&markets=${market}`
+    : `https://api.the-odds-api.com/v4/sports/${state.liveSport}/events/${state.liveEventId}/odds/?regions=us,us2&markets=${market}&oddsFormat=american&apiKey=${encodeURIComponent(state.apiKey)}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      const body = await res.text().catch(()=> '');
+      throw new Error(`HTTP ${res.status} ${body.slice(0,120)}`);
+    }
+    const data = await res.json();
+    state.liveProps = useBackend ? data : parseLiveProps(data);
+    if (!state.liveProps.length) {
+      state.liveError = 'No players offered for this prop yet — try another category.';
+      state.liveLoading = false;
+      render();
+      return;
+    }
+  } catch (e) {
+    state.liveError = `Couldn't load props (${e.message}).`;
+    state.liveLoading = false;
+    render();
+    return;
+  }
+  if (state.liveAutoGrade && state.backendUrl) {
+    await gradeLiveProps();
+  } else {
+    // No grading requested (toggle off) or no backend to grade with — just
+    // list what's offered, ungraded, so browsing is instant either way.
+    state.liveLeaderboard = state.liveProps.map(item => {
+      const pref = item.books.find(b => b.name === item.preferredBook) || item.books[0] || {};
+      return {
+        player: item.player, team: '', propLabel: item.propLabel,
+        line: item.line != null ? String(item.line) : '', oddsOver: pref.oddsA || '', oddsUnder: pref.oddsB || '',
+        preferredBook: item.preferredBook, recentAvg: '', recentStd: '', recentN: '', seasonAvg: '', matchupAvg: '', careerAvg: '',
+        matchupNote: `Line via ${item.preferredBook} (live odds import).`, grade: null,
+      };
+    });
+  }
+  state.liveLoading = false;
+  render();
+}
+
+function computeStatsBlock(rows, statKeys) {
+  const values = rows.map(r => extractStat(r, statKeys)).filter(v => !Number.isNaN(v));
+  if (!values.length) return null;
+  const recentVals = values.slice(0, 10);
+  const rAvg = recentVals.reduce((a,b)=>a+b,0) / recentVals.length;
+  const rVar = recentVals.reduce((a,b)=>a+(b-rAvg)*(b-rAvg),0) / recentVals.length;
+  const sAvg = values.reduce((a,b)=>a+b,0) / values.length;
+  return { recentAvg: rAvg.toFixed(1), recentStd: Math.sqrt(rVar).toFixed(2), recentN: String(recentVals.length), seasonAvg: sAvg.toFixed(1) };
+}
+
+function computeGradeSnapshot(fields) {
+  const wm = weightedMean([
+    { v: parseFloat(fields.recentAvg), w: 45 },
+    { v: parseFloat(fields.seasonAvg), w: 25 },
+    { v: parseFloat(fields.matchupAvg), w: 20 },
+    { v: parseFloat(fields.careerAvg), w: 10 },
+  ]);
+  if (!wm) return null;
+  const mu = wm.mean;
+  let sigma = parseFloat(fields.recentStd);
+  if (Number.isNaN(sigma) || sigma <= 0) sigma = mu * 0.45;
+  const line = parseFloat(fields.line);
+  if (Number.isNaN(line) || sigma <= 0) return null;
+  const scoreOver = (1 - normCdf((line - mu) / sigma)) * 100;
+  const pickSide = scoreOver < 50 ? 'UNDER' : 'OVER';
+  const pickScore = pickSide === 'OVER' ? scoreOver : 100 - scoreOver;
+  return { mu, pickSide, pickScore };
+}
+
+// Fetches stats + grades every player currently in state.liveProps for the
+// selected market, one player at a time, building a sorted leaderboard.
+async function gradeLiveProps() {
+  const game = state.liveGames.find(g => g.id === state.liveEventId);
+  const def = marketDef(state.liveMarket);
+  const players = [...new Set(state.liveProps.map(p => p.player))];
+  const results = [];
+
+  for (const player of players) {
+    const item = state.liveProps.find(p => p.player === player);
+    const pref = item.books.find(b => b.name === item.preferredBook) || item.books[0] || {};
+    const base = {
+      player, team: '', propLabel: item.propLabel, line: item.line != null ? String(item.line) : '',
+      oddsOver: pref.oddsA || '', oddsUnder: pref.oddsB || '', preferredBook: item.preferredBook,
+      recentAvg: '', recentStd: '', recentN: '', seasonAvg: '', matchupAvg: '', careerAvg: '',
+      matchupNote: `Line via ${item.preferredBook} (live odds import).`,
+    };
+
+    if (!state.backendUrl) { results.push({ ...base, grade: null }); continue; }
+
+    try {
+      const searchRes = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/players?search=${encodeURIComponent(player)}`);
+      if (!searchRes.ok) { results.push({ ...base, grade: null }); continue; }
+      const matches = await searchRes.json();
+      if (!matches.length) { results.push({ ...base, grade: null }); continue; }
+      const playerId = matches[0].playerId;
+      const playerTeam = (matches[0].team || '');
+
+      // If a specific team is selected, don't bother fully grading players on
+      // the other team — this is most of the speedup, since it skips 3 of the
+      // 4 network calls for roughly half the field.
+      if (state.liveTeamFilter !== 'all' && playerTeam && !playerTeam.toLowerCase().includes(state.liveTeamFilter.toLowerCase()) && !state.liveTeamFilter.toLowerCase().includes(playerTeam.toLowerCase())) {
+        results.push({ ...base, team: playerTeam, grade: null });
+        state.liveLeaderboard = [...results].sort((a,b) => (b.grade?.pickScore ?? -1) - (a.grade?.pickScore ?? -1));
+        render();
+        continue;
+      }
+
+      const logRes = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/gamelog?playerId=${playerId}`);
+      const rows = logRes.ok ? await logRes.json() : [];
+      const block = computeStatsBlock(rows, def.statKeys) || {};
+
+      let career = null;
+      try {
+        const careerRes = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/career?playerId=${playerId}`);
+        if (careerRes.ok) career = await careerRes.json();
+      } catch (e) {}
+      const careerVal = career ? extractStat(career, def.statKeys).toFixed(1) : '';
+
+      let matchupAvg = block.seasonAvg || '';
+      let matchupNote = base.matchupNote;
+      if (game && playerTeam) {
+        const pt = playerTeam.toLowerCase();
+        const isHome = pt.includes(game.home.toLowerCase()) || game.home.toLowerCase().includes(pt);
+        const isAway = pt.includes(game.away.toLowerCase()) || game.away.toLowerCase().includes(pt);
+        if (isHome || isAway) {
+          try {
+            const splitsRes = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/splits?playerId=${playerId}`);
+            if (splitsRes.ok) {
+              const sets = await splitsRes.json();
+              const locRows = sets.LocationPlayerDashboard || [];
+              const want = isHome ? 'home' : 'road';
+              const split = locRows.find(r => String(r.GROUP_VALUE || '').toLowerCase() === want);
+              if (split) {
+                matchupAvg = extractStat(split, def.statKeys).toFixed(1);
+                matchupNote = `${matchupNote} Matchup avg = real ${want} split (${matchupAvg}) — she's playing ${want} tonight.`;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+      if (matchupAvg === block.seasonAvg) matchupNote = `${matchupNote} Matchup avg defaulted to season avg (couldn't confirm home/road split).`;
+
+      const full = { ...base, team: playerTeam, ...block, careerAvg: careerVal, matchupAvg, matchupNote };
+      results.push({ ...full, grade: computeGradeSnapshot(full) });
+    } catch (e) {
+      results.push({ ...base, grade: null });
+    }
+    state.liveLeaderboard = [...results].sort((a,b) => (b.grade?.pickScore ?? -1) - (a.grade?.pickScore ?? -1));
+    render();
+  }
+}
+
+function addLeaderboardItemToPicks(idx) {
+  const item = state.liveLeaderboard[idx];
+  if (!item) return;
+  const sportLabel = state.liveSport === 'basketball_wnba' ? 'WNBA' : 'NBA';
+  const game = state.liveGames.find(g => g.id === state.liveEventId);
+  const opponent = game ? `${game.away} @ ${game.home}` : '';
+  const id = uid();
+  state.scores.unshift({
+    id, sport: sportLabel, player: item.player, team: item.team || '', opponent,
+    propLabel: item.propLabel, line: item.line, oddsOver: item.oddsOver, oddsUnder: item.oddsUnder,
+    recentAvg: item.recentAvg || '', recentStd: item.recentStd || '', recentN: item.recentN || '',
+    seasonAvg: item.seasonAvg || '', matchupAvg: item.matchupAvg || '', careerAvg: item.careerAvg || '',
+    matchupNote: item.matchupNote, wRecent: 45, wSeason: 25, wMatchup: 20, wCareer: 10,
+  });
+  state.scoreExpanded[id] = true;
+  persistScores();
+  setTab('picks');
+}
+
+function addAllLeaderboardToPicks(filteredIdxs) {
+  filteredIdxs.forEach(idx => addLeaderboardItemToPicks(idx));
+}
+
+let liveSearchTimer = null;
+function updateLiveSearch(value) {
+  state.liveSearchQuery = value;
+  clearTimeout(liveSearchTimer);
+  liveSearchTimer = setTimeout(render, 250);
+}
+
+function renderLiveLeaderboard() {
+  const game = state.liveGames.find(g => g.id === state.liveEventId);
+  const teamFilter = state.liveTeamFilter;
+  const q = state.liveSearchQuery.toLowerCase();
+  const list = (state.liveLeaderboard || []).map((item, idx) => ({ item, idx }));
+  const filtered = list
+    .filter(({item}) => teamFilter === 'all' || (item.team||'').toLowerCase().includes(teamFilter.toLowerCase()))
+    .filter(({item}) => !q || item.player.toLowerCase().includes(q));
+
+  return `
+  <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+    <select onchange="state.liveMarket=this.value;">
+      ${MARKET_DEFS.map(m => `<option value="${m.key}" ${state.liveMarket===m.key?'selected':''}>${m.label}</option>`).join('')}
+    </select>
+    ${game ? `
+    <select onchange="state.liveTeamFilter=this.value; render();">
+      <option value="all" ${teamFilter==='all'?'selected':''}>Both teams</option>
+      <option value="${game.home}" ${teamFilter===game.home?'selected':''}>${game.home}</option>
+      <option value="${game.away}" ${teamFilter===game.away?'selected':''}>${game.away}</option>
+    </select>` : ''}
+    ${state.liveAutoGrade && teamFilter==='all' ? `<span style="font-size:11px; color:#F5A623;">pick a team above to grade faster (roughly half the wait)</span>` : ''}
+    <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#8B92A0; cursor:pointer;">
+      <input type="checkbox" ${state.liveAutoGrade?'checked':''} onchange="state.liveAutoGrade=this.checked;">
+      Auto-grade (slower)
+    </label>
+    <button class="small-btn" style="margin-top:0;" onclick="fetchLiveProps()" ${state.liveLoading?'disabled':''}>${state.liveLoading?'Loading & grading...':(state.liveAutoGrade?'Load & grade':'Load (fast, ungraded)')}</button>
+    ${state.liveLeaderboard ? `<input id="liveSearchInput" placeholder="Search player..." value="${state.liveSearchQuery}" oninput="updateLiveSearch(this.value)" style="flex:1; min-width:160px;">` : ''}
+  </div>
+  ${state.liveError ? `<div style="color:#FF5C6C; font-size:12px; margin-bottom:8px;">${state.liveError}</div>` : ''}
+  ${state.liveLeaderboard ? `
+  <div style="font-size:12px; color:#8B92A0; margin-bottom:8px;">${filtered.length} player${filtered.length!==1?'s':''}, sorted by grade (highest first)${state.liveLoading?' — still grading more...':''}.</div>
+  <div id="liveChecklistScroll" style="background:#1E242B; border-radius:8px; padding:6px; margin-bottom:8px; max-height:480px; overflow-y:auto; resize:vertical;">
+    ${filtered.map(({item, idx}) => {
+      const color = item.grade == null ? '#8B92A0' : item.grade.pickScore >= 60 ? '#35D07F' : item.grade.pickScore >= 50 ? '#F5A623' : '#FF5C6C';
+      return `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:8px; border-bottom:1px solid #262B33;">
+        <div>
+          <div style="font-size:13px; font-weight:600;">${item.player} <span class="muted" style="font-weight:400;">${item.team||''}</span></div>
+          <div class="mono" style="font-size:11px; color:#8B92A0;">${item.propLabel} ${item.line||''} via ${item.preferredBook||'?'}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          ${item.grade ? `<span class="mono" style="font-size:12px; font-weight:700; padding:4px 8px; border-radius:6px; background:${color}20; color:${color};">${item.grade.pickSide} ${fmt(item.grade.pickScore,0)}/100</span>` : `<span class="mono" style="font-size:11px; color:#8B92A0;">ungraded</span>`}
+          <button class="small-btn" style="margin-top:0;" onclick="addLeaderboardItemToPicks(${idx})">Add</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>
+  <button class="add-btn" style="width:auto; padding:6px 14px;" onclick='addAllLeaderboardToPicks(${JSON.stringify(filtered.map(f=>f.idx))})'>Add all ${filtered.length} shown to Picks</button>
+  ${!state.backendUrl ? `<div style="font-size:11px; color:#8B92A0; margin-top:6px;">Add a Backend URL above to auto-grade — without it, players are listed ungraded with lines/odds only.</div>` : ''}
+  ` : ''}`;
+}
+
+
+async function searchStatsPlayer() {
+  if (!state.backendUrl) { state.statsError = 'Set a Backend URL above first — stats lookups need the server.'; render(); return; }
+  const q = document.getElementById('statsSearchInput').value.trim();
+  if (!q) return;
+  state.statsLoading = true; state.statsError = ''; state.statsMatches = []; state.statsGameLog = null;
+  render();
+  try {
+    const res = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/players?search=${encodeURIComponent(q)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.statsMatches = await res.json();
+    if (!state.statsMatches.length) state.statsError = 'No matching player found.';
+  } catch (e) {
+    state.statsError = `Search failed (${e.message}).`;
+  }
+  state.statsLoading = false;
+  render();
+}
+
+async function loadStatsGameLog(playerId, playerName) {
+  state.statsLoading = true; state.statsError = ''; state.statsGameLog = null;
+  render();
+  try {
+    const res = await fetch(`${state.backendUrl.replace(/\/$/,'')}/api/stats/wnba/gamelog?playerId=${playerId}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    state.statsGameLog = { playerId, playerName, rows };
+  } catch (e) {
+    state.statsError = `Game log fetch failed (${e.message}).`;
+  }
+  state.statsLoading = false;
+  render();
+}
+
+function useStatsForNewProjection(stat) {
+  const def = MARKET_DEFS.find(m => m.label === stat) || { statKeys: [{ Points:'PTS', Rebounds:'REB', Assists:'AST' }[stat]] };
+  const block = computeStatsBlock(state.statsGameLog.rows, def.statKeys);
+  if (!block) return;
+  state.scoreForm.player = state.statsGameLog.playerName;
+  state.scoreForm.propLabel = stat;
+  Object.assign(state.scoreForm, block);
+  state.showManualScore = true;
+  setTab('picks');
+}
+
+function renderLivePanel() {
+  const gamesOptions = state.liveGames.map(g => `<option value="${g.id}" ${state.liveEventId===g.id?'selected':''}>${g.away} @ ${g.home}</option>`).join('');
+  return `
+  <div class="card panel" style="border-color:#35D07F55;">
+    <div class="stat-label" style="color:#35D07F; margin-bottom:10px; font-size:12px;">⚡ LIVE ODDS AND PLAYER PROPS</div>
+
+    <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+      <input id="backendUrlInput" placeholder="Backend URL (optional — e.g. https://your-app.onrender.com)" value="${state.backendUrl||''}" style="flex:1; min-width:220px;">
+      <button class="small-btn" style="margin-top:0;" onclick="saveBackendUrl()">Save URL</button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+      <input type="password" id="apiKeyInput" placeholder="Your Odds API key (only needed if no Backend URL)" value="${state.apiKey||''}" style="flex:1; min-width:220px;" ${state.backendUrl?'disabled':''}>
+      <button class="small-btn" style="margin-top:0;" onclick="saveApiKey()" ${state.backendUrl?'disabled':''}>Save key</button>
+    </div>
+
+    <div style="border-top:1px solid #262B33; padding-top:12px; margin-bottom:4px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8B92A0; margin-bottom:8px;">Odds</div>
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+        <select onchange="state.liveSport=this.value;">
+          <option value="basketball_wnba" ${state.liveSport==='basketball_wnba'?'selected':''}>WNBA</option>
+          <option value="basketball_nba" ${state.liveSport==='basketball_nba'?'selected':''}>NBA</option>
+        </select>
+        <button class="small-btn" style="margin-top:0;" onclick="fetchLiveGames()" ${state.liveLoading?'disabled':''}>${state.liveLoading?'Loading...':'Load games'}</button>
+        ${state.liveGames.length ? `
+        <select onchange="state.liveEventId=this.value; state.liveTeamFilter='all'; state.liveProps=null; state.liveLeaderboard=null; render();">
+          <option value="">Pick a game...</option>
+          ${gamesOptions}
+        </select>` : ''}
+      </div>
+      ${state.liveEventId ? renderLiveLeaderboard() : ''}
+    </div>
+
+    ${state.backendUrl ? `
+    <div style="border-top:1px solid #262B33; padding-top:12px; margin-top:8px;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#8B92A0; margin-bottom:8px;">Stats</div>
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <input id="statsSearchInput" placeholder="Player name (e.g. Sonia Citron)" style="flex:1; min-width:200px;">
+        <button class="small-btn" style="margin-top:0;" onclick="searchStatsPlayer()" ${state.statsLoading?'disabled':''}>${state.statsLoading?'Searching...':'Search'}</button>
+      </div>
+      ${state.statsError ? `<div style="color:#FF5C6C; font-size:12px; margin-bottom:8px;">${state.statsError}</div>` : ''}
+      ${state.statsMatches.length ? `
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        ${state.statsMatches.map(m => `<button class="small-btn" style="margin-top:0;" onclick="loadStatsGameLog('${m.playerId}','${(m.name||'').replace(/'/g,"\\'")}')">${m.name}</button>`).join('')}
+      </div>` : ''}
+      ${state.statsGameLog ? `
+      <div style="font-size:12px; color:#8B92A0; margin-bottom:8px;">${state.statsGameLog.playerName} — ${state.statsGameLog.rows.length} games loaded. Pick a stat to send its recent-10 + season avg straight to a new projection:</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        ${MARKET_DEFS.map(m => `<button class="small-btn" style="margin-top:0;" onclick="useStatsForNewProjection('${m.label}')">${m.label}</button>`).join('')}
+      </div>` : ''}
+    </div>` : ''}
+
+    <div style="font-size:11px; color:#8B92A0; margin-top:12px; border-top:1px solid #262B33; padding-top:10px;">${state.backendUrl ? 'Everything above is routed through your backend — no key exposed in this browser, and stats come from the real game log.' : 'Odds use your key directly in this browser for now. Add a Backend URL above to route everything through your own server instead — unlocks live stats too, and is required if you want to share this page with someone else.'}</div>
+  </div>`;
+}
+
+// ---------- PICKS TAB (odds/stats import + score projections) ----------
+const emptyScoreForm = {
+  sport: "WNBA", player: "", team: "", opponent: "", propLabel: "Points", line: "",
+  oddsOver: "", oddsUnder: "",
+  recentAvg: "", recentStd: "", recentN: "", seasonAvg: "", matchupAvg: "", careerAvg: "", matchupNote: "",
+  wRecent: 45, wSeason: 25, wMatchup: 20, wCareer: 10,
+};
+
+function addScore() {
+  const f = state.scoreForm;
+  if (!f.player.trim()) return;
+  const id = uid();
+  state.scores.unshift({ id, ...f });
+  persistScores();
+  resetScoreForm();
+  render();
+}
+function deleteScore(id) { state.scores = state.scores.filter(s=>s.id!==id); persistScores(); render(); }
+function toggleScoreExpand(id) { state.scoreExpanded[id] = !state.scoreExpanded[id]; render(); }
+function updateScoreForm(field, value) { state.scoreForm[field] = value; }
+function updateScoreEntry(id, field, value) {
+  const s = state.scores.find(s=>s.id===id);
+  if (s) { s[field] = value; persistScores(); }
+}
+function setScoreSide(id, side) {
+  const s = state.scores.find(s=>s.id===id);
+  if (s) { s.viewSide = side; persistScores(); render(); }
+}
+function toggleScoreFavorite(id) {
+  const s = state.scores.find(s=>s.id===id);
+  if (s) { s.favorite = !s.favorite; persistScores(); render(); }
+}
+function toggleManualScore() { state.showManualScore = !state.showManualScore; render(); }
+
+function renderPicks() {
+  const f = state.scoreForm;
+  const oddsPlaceholder = state.oddsFormat === "decimal" ? "1.91" : "-110";
+  let html = renderLivePanel();
+
+  if (!state.showManualScore) {
+    html += `<button class="small-btn" style="margin-bottom:24px;" onclick="toggleManualScore()">+ Add manually instead</button>`;
+  } else {
+  html += `
+  <div class="card panel">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+      <div class="stat-label">New projection (manual)</div>
+      <button class="icon-btn" style="font-size:12px;" onclick="toggleManualScore()">hide</button>
+    </div>
+    <div class="score-inputs">
+      <select onchange="updateScoreForm('sport',this.value)">
+        ${SPORTS.map(s => `<option ${f.sport===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <input style="grid-column: span 2;" placeholder="Player" value="${f.player}" oninput="updateScoreForm('player',this.value)">
+      <input placeholder="Prop" value="${f.propLabel}" oninput="updateScoreForm('propLabel',this.value)">
+      <input placeholder="Team" value="${f.team}" oninput="updateScoreForm('team',this.value)">
+      <input placeholder="Opponent" value="${f.opponent}" oninput="updateScoreForm('opponent',this.value)">
+    </div>
+    <div class="score-inputs" style="grid-template-columns: repeat(3,1fr); margin-bottom:12px;">
+      <input class="mono" placeholder="Line (optional)" value="${f.line}" oninput="updateScoreForm('line',this.value)">
+      <input class="mono" placeholder="Over odds (${oddsPlaceholder})" value="${f.oddsOver}" oninput="updateScoreForm('oddsOver',this.value)">
+      <input class="mono" placeholder="Under odds (${oddsPlaceholder})" value="${f.oddsUnder}" oninput="updateScoreForm('oddsUnder',this.value)">
+    </div>
+    <div class="stat-label" style="margin-bottom:8px;">Inputs (fetched, not calculated here)</div>
+    <div class="score-inputs">
+      <input class="mono" placeholder="Recent avg" value="${f.recentAvg}" oninput="updateScoreForm('recentAvg',this.value)">
+      <input class="mono" placeholder="Recent SD" value="${f.recentStd}" oninput="updateScoreForm('recentStd',this.value)">
+      <input class="mono" placeholder="N games" value="${f.recentN}" oninput="updateScoreForm('recentN',this.value)">
+      <input class="mono" placeholder="Season avg" value="${f.seasonAvg}" oninput="updateScoreForm('seasonAvg',this.value)">
+      <input class="mono" placeholder="Matchup avg" value="${f.matchupAvg}" oninput="updateScoreForm('matchupAvg',this.value)">
+      <input class="mono" placeholder="Career avg (optional)" value="${f.careerAvg}" oninput="updateScoreForm('careerAvg',this.value)">
+    </div>
+    <textarea rows="2" style="width:100%; font-size:12px; margin-bottom:8px;" placeholder="Matchup methodology note" oninput="updateScoreForm('matchupNote',this.value)">${f.matchupNote}</textarea>
+    <div class="weight-grid">
+      ${["wRecent","wSeason","wMatchup","wCareer"].map((k,i)=>`
+        <div>
+          <div class="weight-label">${["Recent","Season","Matchup","Career"][i]} weight <span id="wval_${k}">${f[k]}</span>%</div>
+          <input type="range" min="0" max="100" value="${f[k]}" oninput="updateScoreForm('${k}', Number(this.value)); document.getElementById('wval_${k}').textContent=this.value;">
+        </div>`).join('')}
+    </div>
+    <div class="muted" style="font-size:11px; margin-bottom:8px;">Weights are auto-normalized to whatever's filled in — leave Career blank and its weight is ignored.</div>
+    <button class="add-btn" style="width:auto; padding:8px 16px;" onclick="addScore()">+ Add projection</button>
+  </div>`;
+  }
+
+  if (state.scores.length === 0) {
+    html += `<div class="empty">No projections yet. Load props above, paste a block from chat, or add manually.</div>`;
+  }
+
+  html += [...state.scores].sort((a,b) => (b.favorite?1:0) - (a.favorite?1:0)).map(s => renderScoreCard(s)).join('');
+  return html;
+}
+
+function renderScoreCard(s) {
+  const recentAvg = parseFloat(s.recentAvg), seasonAvg = parseFloat(s.seasonAvg), matchupAvg = parseFloat(s.matchupAvg), careerAvg = parseFloat(s.careerAvg);
+  const enteredSigma = parseFloat(s.recentStd), line = parseFloat(s.line);
+  const wm = weightedMean([
+    { v: recentAvg, w: Number(s.wRecent)||0 },
+    { v: seasonAvg, w: Number(s.wSeason)||0 },
+    { v: matchupAvg, w: Number(s.wMatchup)||0 },
+    { v: careerAvg, w: Number(s.wCareer)||0 },
+  ]);
+  const mu = wm ? wm.mean : null;
+  let sigma = enteredSigma;
+  let sigmaEstimated = false;
+  if ((Number.isNaN(enteredSigma) || enteredSigma <= 0) && mu != null && mu > 0) {
+    sigma = mu * 0.45;
+    sigmaEstimated = true;
+  }
+  const missing = [];
+  if (mu == null) missing.push('at least one avg (with weight > 0)');
+  if (Number.isNaN(line)) missing.push('Line');
+  let scoreOver = null;
+  if (!missing.length && sigma > 0) {
+    const z = (line-mu)/sigma;
+    scoreOver = (1-normCdf(z))*100;
+  }
+
+  const marketCons = devig(s.oddsOver, s.oddsUnder, state.oddsFormat);
+  const side = s.viewSide || 'auto';
+  const pickSide = scoreOver == null ? null : (side === 'auto' ? (scoreOver < 50 ? 'UNDER' : 'OVER') : side.toUpperCase());
+  const pickScore = (scoreOver == null || pickSide == null) ? null : (pickSide === 'OVER' ? scoreOver : 100 - scoreOver);
+  const edgeVsMarket = (scoreOver != null && marketCons && pickSide) ? (pickSide === 'OVER' ? scoreOver - marketCons.fairA*100 : (100-scoreOver) - marketCons.fairB*100) : null;
+  const pickOdds = pickSide === 'OVER' ? s.oddsOver : s.oddsUnder;
+  const pickEv = (scoreOver != null && pickSide && pickOdds) ? evPct(pickScore/100, pickOdds, state.oddsFormat) : null;
+  const bigColor = pickScore == null ? '#8B92A0' : pickScore >= 60 ? '#35D07F' : pickScore >= 50 ? '#F5A623' : '#FF5C6C';
+  const expanded = !!state.scoreExpanded[s.id];
+  const oddsPlaceholder = state.oddsFormat === "decimal" ? "1.91" : "-110";
+
+  return `
+  <div class="card prop-card">
+    <div class="prop-head" onclick="toggleScoreExpand('${s.id}')">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+        <span class="pill">${s.sport}</span>
+        <span style="font-weight:500; font-size:14px;">${s.player}</span>
+        <span class="muted" style="font-size:14px;">${s.propLabel} ${s.line||''} ${s.opponent?('vs '+s.opponent):''}</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:12px;">
+        ${pickScore!=null?`<span class="mono" style="font-size:13px; font-weight:700; padding:5px 10px; border-radius:6px; background:${bigColor}20; color:${bigColor};">${pickSide} ${fmt(pickScore,0)}/100</span>`:''}
+        <button class="icon-btn" style="color:${s.favorite?'#F5A623':'#8B92A0'};" onclick="event.stopPropagation(); toggleScoreFavorite('${s.id}')">${s.favorite?'★':'☆'}</button>
+        <button class="icon-btn" onclick="event.stopPropagation(); deleteScore('${s.id}')">✕</button>
+        <span>${expanded?'▲':'▼'}</span>
+      </div>
+    </div>
+    ${expanded ? `
+    <div class="prop-body" style="font-size:14px;">
+      <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:8px; padding:12px 0;">
+        <div>
+          <div class="weight-label">Line</div>
+          <input class="mono" value="${s.line||''}" oninput="updateScoreEntry('${s.id}','line',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Over odds</div>
+          <input class="mono" placeholder="${oddsPlaceholder}" value="${s.oddsOver||''}" oninput="updateScoreEntry('${s.id}','oddsOver',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Under odds</div>
+          <input class="mono" placeholder="${oddsPlaceholder}" value="${s.oddsUnder||''}" oninput="updateScoreEntry('${s.id}','oddsUnder',this.value);">
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(4,1fr); gap:8px; padding:8px 0; border-bottom:1px solid #262B33;">
+        ${["wRecent","wSeason","wMatchup","wCareer"].map((k,i)=>`
+          <div>
+            <div class="weight-label">${["Recent","Season","Matchup","Career"][i]} weight <span id="wval_${s.id}_${k}">${s[k] ?? 0}</span>%</div>
+            <input type="range" min="0" max="100" value="${s[k] ?? 0}" oninput="updateScoreEntry('${s.id}','${k}', Number(this.value)); document.getElementById('wval_${s.id}_${k}').textContent=this.value;">
+          </div>`).join('')}
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; margin-top:8px; flex-wrap:wrap;">
+        <button class="add-btn" style="width:auto; padding:6px 14px;" onclick="render()">Calculate</button>
+        <div style="display:flex; gap:4px; padding:4px; border-radius:6px; background:#1E242B;">
+          ${['auto','over','under'].map(opt => `<button class="fmt-btn ${side===opt?'active':''}" style="padding:4px 10px;" onclick="setScoreSide('${s.id}','${opt}')">${opt}</button>`).join('')}
+        </div>
+        ${missing.length>0?`<span style="font-size:11px; color:#FF5C6C;">missing: ${missing.join(', ')}</span>`:''}
+      </div>
+      ${pickScore!=null?`
+      <div style="display:flex; flex-direction:column; align-items:center; padding:20px 0; border-top:1px solid #262B33; border-bottom:1px solid #262B33;">
+        <div class="mono" style="font-size:44px; line-height:1; font-weight:700; color:${bigColor};">${fmt(pickScore,0)}<span style="font-size:20px; color:#8B92A0;">/100</span></div>
+        <div style="font-size:11px; text-transform:uppercase; letter-spacing:.05em; margin-top:8px; font-weight:600; color:${bigColor};">${side==='auto'?'Pick':'Showing'}: ${pickSide} ${s.line}</div>
+        ${sigmaEstimated?`<div style="font-size:11px; margin-top:4px; color:#F5A623;">SD estimated (~45% of projection) — enter a real value for a sharper score</div>`:''}
+        ${marketCons?`<div class="mono" style="font-size:12px; margin-top:8px; color:#8B92A0;">market implies ${Math.floor((pickSide==='OVER'?marketCons.fairA:marketCons.fairB)*100)}% · edge ${edgeVsMarket>=0?'+':''}${fmt(edgeVsMarket)}pts${pickEv!=null?` · EV ${pickEv>=0?'+':''}${fmt(pickEv)}%`:''}</div>`:''}
+        <button class="small-btn" style="margin-top:12px; background:#1E242B; color:#35D07F;" onclick="logBet({sport:'${s.sport}',subject:'${(s.player||'').replace(/'/g,"\\'")}',propLabel:'${((s.propLabel||'')+' '+(s.line||'')).trim().replace(/'/g,"\\'")}',side:'${pickSide}',book:'model',odds:'${pickOdds||''}',oddsFormat:state.oddsFormat})">Log this pick</button>
+      </div>` : ''}
+      <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:8px; padding:12px 0;">
+        <div>
+          <div class="weight-label">Recent avg</div>
+          <input class="mono" value="${s.recentAvg||''}" oninput="updateScoreEntry('${s.id}','recentAvg',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Recent SD</div>
+          <input class="mono" value="${s.recentStd||''}" oninput="updateScoreEntry('${s.id}','recentStd',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">N games</div>
+          <input class="mono" value="${s.recentN||''}" oninput="updateScoreEntry('${s.id}','recentN',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Season avg</div>
+          <input class="mono" value="${s.seasonAvg||''}" oninput="updateScoreEntry('${s.id}','seasonAvg',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Matchup avg</div>
+          <input class="mono" value="${s.matchupAvg||''}" oninput="updateScoreEntry('${s.id}','matchupAvg',this.value);">
+        </div>
+        <div>
+          <div class="weight-label">Career avg</div>
+          <input class="mono" value="${s.careerAvg||''}" oninput="updateScoreEntry('${s.id}','careerAvg',this.value);">
+        </div>
+      </div>
+      ${s.matchupNote?`<div class="muted" style="font-size:12px; margin-bottom:8px;">${s.matchupNote}</div>`:''}
+      <div class="muted" style="font-size:11px;">${wm ? wm.valid.map(p => fmt(p.w/wm.wSum*100,0)+'%').join(' / ') : '—'} weighting used across the fields you filled in${mu!=null?` · μ ${fmt(mu)}`:''}</div>
+    </div>` : ''}
+  </div>`;
+}
+
+// ---------- LOG TAB ----------
+function updateLogEntry(id, field, value) {
+  const l = state.log.find(l=>l.id===id);
+  l[field] = value;
+  persistLog(); render();
+}
+function deleteLogEntry(id) { state.log = state.log.filter(l=>l.id!==id); persistLog(); render(); }
+
+function renderLog() {
+  const record = state.log.reduce((acc,l) => {
+    const d = toDecimalOdds(l.odds, l.oddsFormat || state.oddsFormat);
+    if (l.result==='win' && d) { acc.w++; acc.units += l.stake*(d-1); }
+    else if (l.result==='loss') { acc.l++; acc.units -= l.stake; }
+    else if (l.result==='push') { acc.p++; }
+    else { acc.pending++; }
+    acc.staked += l.result!=='pending' ? l.stake : 0;
+    return acc;
+  }, {w:0,l:0,p:0,pending:0,units:0,staked:0});
+
+  let html = `<div class="stat-grid">
+    ${[["Record",`${record.w}-${record.l}-${record.p}`],["Pending",record.pending],["Staked",`${fmt(record.staked)}u`],["Net",`${record.units>=0?'+':''}${fmt(record.units,2)}u`],["ROI", record.staked ? fmt(record.units/record.staked*100)+'%' : '—']]
+      .map(([label,val]) => `<div class="card stat-box"><div class="stat-label">${label}</div><div class="stat-val mono" style="color:${label==='Net'?(record.units>=0?'#35D07F':'#FF5C6C'):'#E8E6E1'}">${val}</div></div>`).join('')}
+  </div>`;
+
+  if (state.log.length === 0) {
+    html += `<div class="empty">Nothing logged yet. Hit "Log this pick" on a graded card in Picks to track it here.</div>`;
+  } else {
+    html += `<div class="card">
+      <div class="log-head"><div>Bet</div><div>Book</div><div>Odds</div><div>Stake (u)</div><div>Result</div><div></div></div>
+      ${state.log.map(l => `
+        <div class="log-row">
+          <div><div>${l.subject}</div><div class="muted" style="font-size:11px;">${l.propLabel} · ${l.side}</div></div>
+          <div>${l.book}</div>
+          <div class="mono">${l.odds}</div>
+          <input class="mono" type="number" value="${l.stake}" style="padding:4px 8px;" onchange="updateLogEntry('${l.id}','stake', Number(this.value)||0)">
+          <div style="display:flex; gap:4px;">
+            ${["pending","win","loss","push"].map(r => `<button class="result-btn ${r} ${l.result===r?'active':''}" onclick="updateLogEntry('${l.id}','result','${r}')">${r}</button>`).join('')}
+          </div>
+          <button class="icon-btn" onclick="deleteLogEntry('${l.id}')">✕</button>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  html += `<div class="footnote">Fair probabilities come from averaging de-vigged odds across every book, including offshore/grey-market prices. Availability, legality, and payout reliability of any given book is on you to verify in your jurisdiction. Data here lives only in this browser (localStorage).</div>`;
+
+  return html;
+}
+
+// ---------- render ----------
+function render() {
+  document.getElementById('fmtBtnAmerican').classList.toggle('active', state.oddsFormat==='american');
+  document.getElementById('fmtBtnDecimal').classList.toggle('active', state.oddsFormat==='decimal');
+  document.getElementById('picksCount').textContent = state.scores.length ? `(${state.scores.length})` : '';
+  document.getElementById('logCount').textContent = state.log.length ? `(${state.log.length})` : '';
+
+  const checklistEl = document.getElementById('liveChecklistScroll');
+  const checklistScroll = checklistEl ? checklistEl.scrollTop : 0;
+  const pageScroll = window.scrollY;
+  const active = document.activeElement;
+  const activeId = active && active.id ? active.id : null;
+  const activeSelStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+  const activeSelEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
+  const app = document.getElementById('app');
+  if (state.tab === 'picks') app.innerHTML = renderPicks();
+  else app.innerHTML = renderLog();
+
+  const newChecklistEl = document.getElementById('liveChecklistScroll');
+  if (newChecklistEl) newChecklistEl.scrollTop = checklistScroll;
+  window.scrollTo(0, pageScroll);
+  if (activeId) {
+    const toFocus = document.getElementById(activeId);
+    if (toFocus) {
+      toFocus.focus();
+      if (activeSelStart != null && toFocus.setSelectionRange) {
+        try { toFocus.setSelectionRange(activeSelStart, activeSelEnd); } catch (e) {}
+      }
+    }
+  }
+}
+render();
+</script>
+</body>
+</html>
